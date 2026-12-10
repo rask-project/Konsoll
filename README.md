@@ -59,6 +59,20 @@ The shared [Rask](https://github.com/rask-project/rask) modules are a git
 submodule: clone with `git clone --recurse-submodules`, or run
 `git submodule update --init` in an existing clone.
 
+With the presets (`CMakePresets.json`: Ninja, arm64, Qt in
+`/opt/Qt/6.12.0/macos`, a UTF-8 locale for Qt's tools):
+
+```sh
+cmake --preset debug             # or debug-examples, release
+cmake --build --preset debug     # build/debug/konsoll.app
+cmake --build --preset package   # build/release/dist/konsoll.app
+```
+
+Qt elsewhere: override `CMAKE_PREFIX_PATH` in a `CMakeUserPresets.json`
+(not committed) that inherits these presets. With `ccache` installed
+(`brew install ccache`) every build compiles through it
+(`-DKONSOLL_USE_CCACHE=OFF` turns that off). Without presets:
+
 ```sh
 # Configure (point CMAKE_PREFIX_PATH at your Qt 6.12)
 cmake -S . -B build -G Ninja \
@@ -69,8 +83,8 @@ cmake -S . -B build -G Ninja \
 cmake --build build --target konsoll
 ```
 
-The app is produced at `build/konsoll.app`. (Qt Creator works too — it
-generates the build directory itself.)
+The app is produced at `build/konsoll.app`. (Qt Creator works too: it
+offers the presets, or generates a build directory itself.)
 
 ### Release bundle
 

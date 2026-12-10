@@ -1,9 +1,41 @@
 cmake_minimum_required(VERSION 3.21.1)
 
+# Qt's tools that run while configuring (qmlimportscanner, qtpaths…) print
+# "Detected locale "C" … which is not UTF-8" when CMake starts without a
+# locale, as IDEs and `env -i` do. They read LC_ALL, LC_CTYPE, then LANG:
+# give them a UTF-8 one. The presets (CMakePresets.json) set it for the
+# build as well.
+foreach(locale_variable LC_ALL LC_CTYPE LANG)
+    if(NOT "$ENV{${locale_variable}}" STREQUAL "")
+        set(konsoll_locale "$ENV{${locale_variable}}")
+        break()
+    endif()
+endforeach()
+if(NOT konsoll_locale MATCHES "[Uu][Tt][Ff]-?8")
+    set(ENV{LC_ALL} "en_US.UTF-8")
+endif()
+unset(konsoll_locale)
+
 set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "macOS target architecture")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "14.4" CACHE STRING "Minimum supported macOS version")
 
 project(RaskKonsoll VERSION 3.8.0 LANGUAGES CXX OBJCXX)
+
+# ccache (brew install ccache) for C++ and Objective-C++, Rask and the terminal
+# library included. Not when the compiler is already ccache (a kit pointing
+# at ccache's libexec wrappers) or a launcher was given.
+option(KONSOLL_USE_CCACHE "Compile through ccache when it is installed" ON)
+if(KONSOLL_USE_CCACHE AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
+    find_program(KONSOLL_CCACHE_PROGRAM ccache)
+    get_filename_component(konsoll_compiler "${CMAKE_CXX_COMPILER}" REALPATH)
+    if(KONSOLL_CCACHE_PROGRAM AND NOT konsoll_compiler MATCHES "ccache")
+        set(CMAKE_CXX_COMPILER_LAUNCHER "${KONSOLL_CCACHE_PROGRAM}")
+        set(CMAKE_OBJCXX_COMPILER_LAUNCHER "${KONSOLL_CCACHE_PROGRAM}")
+        set(CMAKE_C_COMPILER_LAUNCHER "${KONSOLL_CCACHE_PROGRAM}")
+        message(STATUS "Compiling through ${KONSOLL_CCACHE_PROGRAM}")
+    endif()
+    unset(konsoll_compiler)
+endif()
 
 execute_process(
     COMMAND git rev-parse --short=7 HEAD
@@ -104,10 +136,14 @@ set(KONSOLL_UPDATE_FEED_URL "${default_feed_url}" CACHE STRING
 set(KONSOLL_UPDATE_PUBLIC_KEY "hb9+LAm6J+NKJX6j3LRQL/G4iV4h1/eJOwS/lYJPDto=" CACHE STRING
     "Sparkle EdDSA public key (empty turns the updater off)")
 
-rask_sparkle_plist_keys(KONSOLL_SPARKLE_PLIST_KEYS
-    FEED_URL "${KONSOLL_UPDATE_FEED_URL}"
-    PUBLIC_KEY "${KONSOLL_UPDATE_PUBLIC_KEY}"
-)
+# Empty arguments would make cmake_parse_arguments warn (CMP0174).
+set(KONSOLL_SPARKLE_PLIST_KEYS "")
+if(KONSOLL_UPDATE_FEED_URL AND KONSOLL_UPDATE_PUBLIC_KEY)
+    rask_sparkle_plist_keys(KONSOLL_SPARKLE_PLIST_KEYS
+        FEED_URL "${KONSOLL_UPDATE_FEED_URL}"
+        PUBLIC_KEY "${KONSOLL_UPDATE_PUBLIC_KEY}"
+    )
+endif()
 
 qt_add_executable(konsoll
     main.cpp

@@ -1,0 +1,79 @@
+{
+    "version": 3,
+    "cmakeMinimumRequired": {
+        "major": 3,
+        "minor": 21,
+        "patch": 1
+    },
+    "configurePresets": [
+        {
+            "name": "base",
+            "hidden": true,
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_PREFIX_PATH": "/opt/Qt/6.12.0/macos",
+                "CMAKE_OSX_ARCHITECTURES": "arm64",
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+            },
+            "environment": {
+                "LC_ALL": "en_US.UTF-8"
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Darwin"
+            }
+        },
+        {
+            "name": "debug",
+            "displayName": "Debug",
+            "description": "Development build: -Wpadded, QML debugging, no updater or Finder integration.",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {
+            "name": "debug-examples",
+            "displayName": "Debug with examples",
+            "description": "Debug, plus examples/embed (an app embedding Konsoll.Terminal).",
+            "inherits": "debug",
+            "cacheVariables": {
+                "KONSOLL_BUILD_EXAMPLES": "ON"
+            }
+        },
+        {
+            "name": "release",
+            "displayName": "Release",
+            "description": "What CI and the release workflow build: updater and Finder integration on.",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release"
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "debug",
+            "configurePreset": "debug"
+        },
+        {
+            "name": "debug-examples",
+            "configurePreset": "debug-examples"
+        },
+        {
+            "name": "release",
+            "configurePreset": "release"
+        },
+        {
+            "name": "package",
+            "displayName": "Release package",
+            "description": "konsoll.app signed and zipped (docs/RELEASE.md).",
+            "configurePreset": "release",
+            "targets": [
+                "package-macos"
+            ]
+        }
+    ]
+}

@@ -82,3 +82,6 @@ CMakeLists.txt.user*
 .uic/
 /build*/
 /.qtcreator/
+
+# Local CMake presets (Qt elsewhere, extra options)
+CMakeUserPresets.json
