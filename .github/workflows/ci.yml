@@ -14,7 +14,7 @@ jobs:
     name: Build and test (macOS arm64)
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # git describe --tags for the display version
           submodules: true # external/rask
@@ -67,7 +67,7 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent build/ci/dist/konsoll.app \
             build/ci/Konsoll-${GITHUB_SHA::7}-arm64-unsigned.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Konsoll-unsigned-arm64
           path: build/ci/Konsoll-*-unsigned.zip

@@ -25,7 +25,7 @@ jobs:
     name: Build and publish (macOS arm64)
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # git describe --tags for the display version
           submodules: true # external/rask
