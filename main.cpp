@@ -2,6 +2,9 @@
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QTimer>
+#include <QtQml/qqmlextensionplugin.h>
+
+#include <Rask/Updater/Updater.h>
 
 #include <memory>
 #include <span>
@@ -12,22 +15,21 @@
 #include "AppQuitGuard.h"
 #include "BackgroundJobs.h"
 #include "EditorMode.h"
-#include "FileDrag.h"
 #include "FinderIntegration.h"
-#include "ImagePreview.h"
 #include "McpServer.h"
-#include "NativeKeyTracker.h"
 #include "Notifications.h"
-#include "ShellFunctions.h"
 #include "SshIntegration.h"
 #include "SshTransfers.h"
 #include "TerminalBackend.h"
+#include "TerminalEnvironment.h"
 #include "TerminalManager.h"
-#include "Updater.h"
 #include "WindowRegistry.h"
 #include "renderdump.h"
 #include "screendump.h"
 #include "selftest.h"
+
+// The terminal's QML module (Konsoll.Terminal) is a static library.
+Q_IMPORT_QML_PLUGIN(Konsoll_TerminalPlugin)
 
 namespace
 {
@@ -55,7 +57,7 @@ void finishLaunching(bool editor)
 {
     konsoll::installQuitGuard();
     if (!editor) {
-        konsoll::Updater::shared().start();
+        rask::Updater::shared().start();
     }
 }
 
@@ -115,16 +117,6 @@ int main(int argc, char *argv[])
     QIcon::setThemeSearchPaths({QStringLiteral(":/icons")});
     QIcon::setThemeName(QStringLiteral("konsoll"));
 
-    // Native key codes for the kitty protocol's base layout key.
-    konsoll::NativeKeyTracker keyTracker;
-    QGuiApplication::instance()->installEventFilter(&keyTracker);
-    // Cmd+drag of a file link starts a native drag from the mouse event.
-    konsoll::trackMouseForFileDrags();
-
-    // The functions defined in Konsoll, for the shells about to start.
-    if (const auto installed = konsoll::ShellFunctions::installScripts(); !installed) {
-        qWarning("Konsoll: %s", qUtf8Printable(installed.error()));
-    }
     // What ssh brings to a host (konsoll-ssh.sh), for this version.
     if (const auto written = konsoll::writeSshIntegration(); !written) {
         qWarning("Konsoll: %s", qUtf8Printable(written.error()));
@@ -170,11 +162,9 @@ int main(int argc, char *argv[])
     );
     installOpenHandlers(editor);
     QQmlApplicationEngine engine;
-    // The engine owns its image providers.
-    engine.addImageProvider(
-        QString::fromLatin1(konsoll::kImagePreviewProvider),
-        std::make_unique<konsoll::ImagePreviewProvider>().release()
-    );
+    // Native key codes, file drags, the shell functions for the shells about
+    // to start and the Cmd+hover previews.
+    konsoll::prepareTerminalEnvironment(&engine);
 
     QObject::connect(
         &engine,

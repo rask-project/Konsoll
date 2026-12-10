@@ -8,6 +8,8 @@
 namespace konsoll
 {
 
+class TerminalBackend;
+
 // Posts a native macOS notification (UserNotifications) for a terminal
 // program's OSC 9 / OSC 777 request. Authorization is asked on first use;
 // banners show even while Konsoll is the active app.
@@ -32,6 +34,10 @@ void setNotificationActivationHandler(std::function<void(const QString &sessionT
 // Called on the GUI thread when the user picks Allow or Deny on an Approval
 // notification (Konsoll stays in the background).
 void setNotificationApprovalHandler(std::function<void(const QString &sessionToken, bool allow)> handler);
+
+// Posts the notifications `session` asks for (TerminalBackend::
+// notificationRequested), naming it by its token, wherever it moves later.
+void postNotificationsOf(TerminalBackend *session);
 
 // The count on Konsoll's Dock icon (agents waiting for the user); 0 hides it.
 void setDockBadge(int count);

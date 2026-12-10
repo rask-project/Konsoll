@@ -3,12 +3,19 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtCore
 
+import Rask.Dialogs
+
 // The root of Neovim (Konsoll) (EditorMode): a window per file or folder
 // opened, each running nvim. Settings are Konsoll's.
 Item {
     id: editor
 
-    readonly property AboutDialog aboutDialog: AboutDialog {}
+    readonly property AboutDialog aboutDialog: AboutDialog {
+        applicationName: Qt.application.name
+        version: qsTr("Version %1").arg(Qt.application.version)
+        copyright: "Copyright © 2026 rask-project"
+    }
+    readonly property AboutQtDialog aboutQtDialog: AboutQtDialog {}
     property AppSettings settings: AppSettings {}
 
     property var windows: []

@@ -4,6 +4,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
+import Rask.Window
+
 import "controls" as Controls
 
 Item {
@@ -88,7 +90,7 @@ Item {
     property real safeTop: 0
     property real safeLeft: 0
     property real safeRight: 0
-    property var windowTranslucency: null
+    property NativeWindow nativeWindow: null
     property bool fullScreen: false
     readonly property real titleBarHeight: tabStrip.requiredHeight
 
@@ -119,7 +121,7 @@ Item {
         leadingInset: itemWorkspace.fullScreen ? 0 : Math.max(84, itemWorkspace.safeLeft)
         trailingInset: itemWorkspace.safeRight
 
-        windowTranslucency: itemWorkspace.windowTranslucency
+        nativeWindow: itemWorkspace.nativeWindow
         sessionManager: itemWorkspace.sessionManager
         tabs: itemWorkspace.sessionManager.workspaces
         currentIndex: itemWorkspace.sessionManager.activeWorkspaceIndex

@@ -11,6 +11,7 @@
 #include <QElapsedTimer>
 #include <QJsonArray>
 #include <QObject>
+#include <QQuickItem>
 #include <QRegularExpression>
 #include <QThread>
 #include <QTimer>
@@ -26,7 +27,6 @@
 #include <vector>
 
 class QImage;
-class QQuickItem;
 
 namespace konsoll
 {
@@ -37,6 +37,8 @@ namespace konsoll
 class TerminalBackend : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("Made by TerminalSession, or by Konsoll's TerminalManager")
 
     // Session lifecycle (see "Session lifecycle" in AGENTS.md).
     enum class SessionState : std::uint8_t {
@@ -96,6 +98,9 @@ class TerminalBackend : public QObject
     Q_PROPERTY(int pointerShape READ pointerShape NOTIFY pointerShapeChanged)
     Q_PROPERTY(unsigned int backgroundColor READ backgroundColor NOTIFY colorSchemeChanged)
     Q_PROPERTY(unsigned int foregroundColor READ foregroundColor NOTIFY colorSchemeChanged)
+    // The host opens local file links itself (an editor embedding the
+    // terminal): a Cmd+click on one emits fileLinkActivated instead.
+    Q_PROPERTY(bool fileLinksHandled READ fileLinksHandled WRITE setFileLinksHandled NOTIFY fileLinksHandledChanged)
 
 public:
     explicit TerminalBackend(QObject *parent = nullptr);
@@ -188,7 +193,8 @@ public:
     // Clear the screen and the scrollback buffer (Ctrl+L plus Konsole's
     // "Clear Buffer"). Terminal-level action.
     Q_INVOKABLE void clearBuffer();
-    Q_INVOKABLE int search(const QString &query, bool regex);
+    // The number of matches, -1 for an invalid expression.
+    Q_INVOKABLE int search(const QString &query, bool regex, bool caseSensitive);
     Q_INVOKABLE int searchNext(bool backwards = false);
     Q_INVOKABLE int searchCurrentIndex() const;
     Q_INVOKABLE void clearSearch();
@@ -342,6 +348,8 @@ public:
     // The session's secret (KONSOLL_SESSION_TOKEN in its environment): agent
     // hooks and notifications name the session by it.
     QString sessionToken() const { return m_remoteHostToken; }
+    bool fileLinksHandled() const { return m_fileLinksHandled; }
+    void setFileLinksHandled(bool handled);
     // A status report from the agent's hooks; None clears it.
     void setAgentStatus(AgentState state, const QString &agent, const QString &message);
     // The default colors, or the ones the application set (OSC 10/11/12).
@@ -391,6 +399,12 @@ signals:
     // A Cmd+clicked file opens in the terminal editor of Settings >
     // Terminal: `command` is to be typed in a new tab in `directory`.
     void editorTabRequested(const QString &title, const QString &directory, const QString &command);
+    // A Cmd+clicked local file while fileLinksHandled (line/column 0: none).
+    void fileLinkActivated(const QString &path, int line, int column);
+    void fileLinksHandledChanged();
+    // A program asked for a desktop notification (OSC 9 / OSC 777) and
+    // Settings allow it: the host posts it, naming the session by its token.
+    void notificationRequested(const QString &title, const QString &body);
 
 private:
     void onData(const QByteArray &data);
@@ -533,7 +547,10 @@ private:
     // One byte for both (-Wpadded): 18 kinds, 6 agent states.
     ProcessKind m_processKind : 5 {ProcessKind::None};
     AgentState m_agentState : 3 {AgentState::None};
-    unsigned char m_reportedKeyboardFlags{0}; // keyboardFlags last signalled to QML
+    // keyboardFlags last signalled to QML (kitty's flags take 5 bits), and
+    // the flag beside it in the same byte (-Wpadded).
+    unsigned char m_reportedKeyboardFlags : 7 {0};
+    bool m_fileLinksHandled : 1 {false};
 };
 
 } // namespace konsoll

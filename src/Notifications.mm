@@ -2,6 +2,7 @@
 #import <UserNotifications/UserNotifications.h>
 
 #include "Notifications.h"
+#include "TerminalBackend.h"
 
 #include <QCoreApplication>
 #include <QMetaObject>
@@ -117,6 +118,16 @@ void setNotificationActivationHandler(std::function<void(const QString &sessionT
 void setNotificationApprovalHandler(std::function<void(const QString &sessionToken, bool allow)> handler)
 {
     approvalHandler() = std::move(handler);
+}
+
+void postNotificationsOf(TerminalBackend *session)
+{
+    QObject::connect(
+        session,
+        &TerminalBackend::notificationRequested,
+        session,
+        [session](const QString &title, const QString &body) { postNotification(title, body, session->sessionToken()); }
+    );
 }
 
 void setDockBadge(int count)

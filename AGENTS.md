@@ -15,9 +15,47 @@ Guidance for AI agents working in this repository.
   DECDLD soft fonts, ReGIS) are deliberately left out.
 - Open backlog: color profiles/themes, font ligatures and a configurable line
   height, QML tests (`qmltestrunner`) for `TerminalView`.
+- **Rask** (`external/rask`, a git submodule of `rask-project/rask`; clone
+  with `--recurse-submodules` or run `git submodule update --init`): the
+  shared `Rask.*` modules of the rask-project apps, with their own
+  `AGENTS.md`. Konsoll uses `Rask.Window` (`NativeWindow`: the see-through,
+  blurred window with the unified toolbar; `GlassEffect` and `GlassSurface`
+  for the tab strip), `Rask.Dialogs` (`AboutDialog`, `AboutQtDialog`),
+  `Rask.Controls` (`SidebarItem`, `FormGroup`, `FormRow` for the System
+  Settings-style windows, `SearchBar` for find, `HelpTag` for tooltips) and
+  `Rask.Updater` (Sparkle). Its libraries are embedded in
+  `Contents/Frameworks` by `rask_embed_libraries()`. What a second app needs
+  goes to the `rask` repository first, then the submodule is bumped here.
+  Still Konsoll's own, as Rask's do not cover them yet: `Notifications`
+  (Allow/Deny actions, session tokens, the Dock badge), `AppQuitGuard` (a
+  synchronous quit review in the app delegate, which also answers the Dock
+  menu and forwards `openFiles`), `FinderIntegration` (folders and the
+  tab/window Services) and the tab strip (`TerminalTabButton` draws agent
+  states and activity that Rask's `TabStripButton` has no room for).
 
 ## Architecture
 
+- **The terminal is a library** (`terminal/`, `terminal/README.md`): a
+  static, position-independent library with the QML module
+  `Konsoll.Terminal` (`Konsoll::Terminal` + `Konsoll::TerminalPlugin`;
+  `Q_IMPORT_QML_PLUGIN(Konsoll_TerminalPlugin)` in `main()`). It holds the
+  parser (`term/`), PTY (`pty/`), `TerminalBackend`, `TerminalRenderer`,
+  `TerminalView.qml`, key encoding, links, previews, drags, SSH transfers,
+  agent status parsing, shell functions and the shell integration
+  resources; `Terminal.qml` + `TerminalSession` are the one-item embedding
+  for other applications (the Kode plugin `kode-konsoll`,
+  `examples/embed` with `KONSOLL_BUILD_EXAMPLES`). It never includes the
+  app (`src/`): what the app adds goes through seams —
+  `TerminalBackend::notificationRequested` (the app posts it:
+  `postNotificationsOf`), `fileLinksHandled`/`fileLinkActivated`,
+  `TerminalView`'s `activateRequested`, `contextMenuRequested` and
+  `editorTabRequested` (answered by the app's `TerminalPane.qml`, which
+  adds the agent menu and banners), and `prepareTerminalEnvironment`
+  (key tracker, drag tracking, shell functions, the preview image
+  provider; once per process/engine, also run by `TerminalRenderer` for a
+  host that never calls it). Its native prompts are `TerminalDialogs`.
+  The library's `KONSOLL_VERSION` (XTVERSION, DA2) comes from
+  `KONSOLL_DISPLAY_VERSION` or the checkout's tag.
 - **One `TerminalManager` per window** (`TerminalWindow.qml`) owns that
   window's sessions (`TerminalBackend`) and workspaces (a binary split tree
   of `TerminalLayoutNode`s). `WindowRegistry` tracks the live managers for
@@ -34,13 +72,13 @@ Guidance for AI agents working in this repository.
   as `$SHELL -i -c` (status = the command's exit code) or tab shells sent
   there — plus the saved commands (QSettings `BackgroundCommands/saved`).
   `BackgroundWindow.qml` is its UI.
-- **Shell functions** (`ShellFunctions`, QML singleton): functions defined in
+- **Shell functions** (`ShellFunctions`, QML singleton of `Konsoll.Terminal`): functions defined in
   Konsoll are kept in QSettings and written as `functions.{zsh,bash,fish}` +
   `functions.serial` in `shellIntegrationDirectory()`. The integration
   scripts (`shell-integration/`) source them at startup and re-source at a
   prompt when the serial changes, so open tabs and `-i -c` background
   commands see them. `main()` rewrites them before the first shell starts.
-- **Scrollback** (`src/term/Scrollback`): history lines are stored
+- **Scrollback** (`terminal/term/Scrollback`): history lines are stored
   compacted (style runs + varint code points, trailing blanks dropped, width
   kept) in `mmap`ed 256 KiB blocks, so unlimited history stays cheap and
   freed blocks go back to the system (macOS malloc keeps freed memory).
@@ -182,8 +220,9 @@ Guidance for AI agents working in this repository.
   `ImagePreviewProvider` answers with a QuickLook thumbnail
   (`QLThumbnailGenerator`, 2 s limit) on the QML loader thread. Nothing
   without Cmd, by design: no previews on plain hover.
-- **Updates** (`Updater`, QML singleton, Sparkle 2 pinned in
-  `cmake/Sparkle.cmake` and embedded in `Contents/Frameworks`): Sparkle's
+- **Updates** (`Rask.Updater`'s `Updater`, QML singleton, Sparkle 2 pinned
+  in Rask's `cmake/RaskSparkle.cmake` and embedded in
+  `Contents/Frameworks`): Sparkle's
   standard UI reads the appcast (`SUFeedURL`, the `appcast` branch, written
   by `release.yml` with `tools/update-appcast.py`) and checks the EdDSA
   signature (`SUPublicEDKey`; the bundle is only ad-hoc signed). Tags with a
@@ -193,7 +232,7 @@ Guidance for AI agents working in this repository.
   install on quit. `CFBundleVersion` is derived from the tag
   (`-beta.N` → `X.Y.Z.(100+N)`, stable → `X.Y.Z.1000`) so Sparkle orders
   pre-releases first. "Check for Updates…" is inserted into the native app
-  menu by `Updater::start()`: a QML item in the app-named `Menu` that Qt does
+  menu by `rask::Updater::start()` (`main()`): a QML item in the app-named `Menu` that Qt does
   not recognize (About/Settings/Quit) would open a second app menu. No feed
   URL or public key (Debug builds) leaves the updater off.
 - **Open at a folder from the Finder** (`FinderIntegration`, QML
@@ -273,9 +312,9 @@ Guidance for AI agents working in this repository.
 ## QML
 
 - System Settings-style windows (Settings, Background Commands) share
-  `controls/SettingsSidebarItem.qml`, `controls/FormGroup.qml` and
-  `controls/FormRow.qml`; reuse them for new panes of that style.
-- The tabs are drawn with `controls/GlassSurface.qml`, a glass look emulated
+  `Rask.Controls`' `SidebarItem`, `FormGroup` and `FormRow`; reuse them for
+  new panes of that style.
+- The tabs are drawn with `Rask.Window`'s `GlassSurface`, a glass look emulated
   in QML (the strip behind them is native Liquid Glass where available). Tab
   indicators are static icons (`resources/icons/konsoll/svg/kind-*.svg`, one
   per `ProcessKind`, plus `kind-running`): nothing in the tab strip may
@@ -301,7 +340,7 @@ Guidance for AI agents working in this repository.
   `ioctl`, `forkpty`). Qt Quick
   scene-graph nodes (`updatePaintNode`) are the one ownership hand-off: create
   them with `std::make_unique` and pass `release()` to the parent node, which
-  owns them (see `src/TerminalRenderer.cpp`). QML image providers are the
+  owns them (see `terminal/TerminalRenderer.cpp`). QML image providers are the
   other: `QQmlEngine::addImageProvider` takes a `release()`d `unique_ptr`
   and owns it (`main.cpp`).
 - **Exceptions are forbidden** — no `throw`, `try`, or `catch` anywhere in
@@ -362,7 +401,7 @@ Guidance for AI agents working in this repository.
   `NSWindow` — get the window via `[nsView window]`.
 - **Configurable native behavior is exposed to QML as a C++ QML type**
   (`QML_ELEMENT` in `namespace konsoll`), and QML binds its properties —
-  e.g. `WindowTranslucency` (`window`/`color`/`alpha`) drives the
+  e.g. `Rask.Window`'s `NativeWindow` (`window`/`color`/`alpha`) drives the
   see-through window. Don't reach into native code from QML directly; add a
   property to such a type instead.
 - AppKit colors expect **0.0–1.0** components: use `QColor::redF()`/
@@ -373,7 +412,7 @@ Guidance for AI agents working in this repository.
 
 - `konsoll --selftest` runs the parser checks (`src/parserselftest.cpp`), the
   recorded fixtures and the session tests. Run it after any change to
-  `src/term/`, the key encoder or the renderer.
+  `terminal/term/`, the key encoder or the renderer.
 - `tests/fixtures/NAME-ROWSxCOLS.raw` is a program's raw output and
   `.expected` the screen it must produce. Record new ones with
   `tools/vtdrive.py --raw FILE ... -- PROGRAM`, regenerate with

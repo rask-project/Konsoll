@@ -5,10 +5,14 @@ import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
 
-import "controls" as Controls
+import Rask.Controls
+import Rask.Updater
+import Rask.Window
+
+import Konsoll.Terminal
 
 // App-wide settings window laid out after macOS System Settings: a full-height
-// translucent sidebar (the native blur from WindowTranslucency) under the
+// translucent sidebar (the native blur from NativeWindow) under the
 // traffic lights, an opaque content pane with grouped form boxes, and values
 // applied live to every terminal window (they bind to `preferences`).
 Window {
@@ -71,7 +75,7 @@ Window {
         control.requestActivate();
     }
 
-    // Feeds Mission Control and the window switcher; WindowTranslucency hides
+    // Feeds Mission Control and the window switcher; NativeWindow hides
     // it from the title bar, where the section name is drawn by QML instead.
     title: control.sections[control.selectedSection].title
 
@@ -94,11 +98,10 @@ Window {
     // pane paints an opaque background.
     color: "transparent"
 
-    WindowTranslucency {
+    NativeWindow {
         window: control
-        color: control.dark ? 0xff1e1e1e : 0xffe8e8e8
+        color: control.dark ? "#1e1e1e" : "#e8e8e8"
         alpha: 0.9
-        blurEnabled: true
     }
 
     // While this window is key, AppKit uses its menu bar, so Cmd+W and the
@@ -149,7 +152,7 @@ Window {
 
             MenuItem {
                 text: qsTr("About Qt")
-                onTriggered: control.windowManager.aboutDialog.openAboutQt()
+                onTriggered: control.windowManager.aboutQtDialog.open()
             }
 
             MenuSeparator {}
@@ -200,7 +203,7 @@ Window {
             Repeater {
                 model: control.sections
 
-                delegate: Controls.SettingsSidebarItem {
+                delegate: SidebarItem {
                     required property int index
                     required property var modelData
 
@@ -249,8 +252,8 @@ Window {
                 ColumnLayout {
                     spacing: 6
 
-                    Controls.FormGroup {
-                        Controls.FormRow {
+                    FormGroup {
+                        FormRow {
                             label: qsTr("Font")
                             detail: `${control.preferences.fontFamily} ${control.preferences.fontPointSize} pt`
                             showSeparator: false
@@ -270,8 +273,8 @@ Window {
                         }
                     }
 
-                    Controls.FormGroup {
-                        Controls.FormRow {
+                    FormGroup {
+                        FormRow {
                             label: qsTr("Cursor style")
                             showSeparator: false
 
@@ -284,7 +287,7 @@ Window {
                             }
                         }
 
-                        Controls.FormRow {
+                        FormRow {
                             label: qsTr("Blinking cursor")
 
                             Switch {
@@ -313,8 +316,8 @@ Window {
                 ColumnLayout {
                     spacing: 6
 
-                    Controls.FormGroup {
-                        Controls.FormRow {
+                    FormGroup {
+                        FormRow {
                             label: qsTr("Background blur")
                             showSeparator: false
 
@@ -324,7 +327,7 @@ Window {
                             }
                         }
 
-                        Controls.FormRow {
+                        FormRow {
                             label: qsTr("Background opacity")
 
                             Slider {
@@ -370,8 +373,8 @@ Window {
                 ColumnLayout {
                     spacing: 6
 
-                    Controls.FormGroup {
-                        Controls.FormRow {
+                    FormGroup {
+                        FormRow {
                             label: qsTr("Unlimited scrollback")
                             detail: qsTr("Keep every line of output")
                             showSeparator: false
@@ -382,7 +385,7 @@ Window {
                             }
                         }
 
-                        Controls.FormRow {
+                        FormRow {
                             label: qsTr("Scrollback lines")
                             detail: qsTr("Older lines are dropped past the limit")
                             enabled: ScrollbackSettings.maxLines !== 0
@@ -415,10 +418,10 @@ Window {
                         wrapMode: Text.Wrap
                     }
 
-                    Controls.FormGroup {
+                    FormGroup {
                         Layout.topMargin: 12
 
-                        Controls.FormRow {
+                        FormRow {
                             label: qsTr("Open text files with")
                             detail: qsTr("Empty: each file's default app")
                             showSeparator: false
@@ -431,7 +434,7 @@ Window {
                             }
                         }
 
-                        Controls.FormRow {
+                        FormRow {
                             label: qsTr("Terminal editor")
                             detail: qsTr("Run the command in a new tab (nvim +{line} {file})")
                             enabled: LinkSettings.editorCommand !== ""
@@ -464,8 +467,8 @@ Window {
                 ColumnLayout {
                     spacing: 6
 
-                    Controls.FormGroup {
-                        Controls.FormRow {
+                    FormGroup {
+                        FormRow {
                             label: qsTr("Use Option as Meta key")
                             detail: qsTr("Option+key sends Esc+key instead of typing special characters")
                             showSeparator: false
@@ -497,8 +500,8 @@ Window {
                 ColumnLayout {
                     spacing: 6
 
-                    Controls.FormGroup {
-                        Controls.FormRow {
+                    FormGroup {
+                        FormRow {
                             label: qsTr("Read the clipboard")
                             detail: qsTr("OSC 52 paste requests")
                             showSeparator: false
@@ -512,7 +515,7 @@ Window {
                             }
                         }
 
-                        Controls.FormRow {
+                        FormRow {
                             label: qsTr("Read the window title")
                             detail: qsTr("Title reports (CSI 20 t / 21 t)")
 
@@ -522,7 +525,7 @@ Window {
                             }
                         }
 
-                        Controls.FormRow {
+                        FormRow {
                             label: qsTr("Show notifications")
                             detail: qsTr("Desktop notifications (OSC 9 / OSC 777)")
 
@@ -532,7 +535,7 @@ Window {
                             }
                         }
 
-                        Controls.FormRow {
+                        FormRow {
                             label: qsTr("Move and resize the window")
                             detail: qsTr("Window operations (CSI t)")
 
@@ -570,11 +573,11 @@ Window {
                         width: agentsScroll.availableWidth
                         spacing: 6
 
-                        Controls.FormGroup {
+                        FormGroup {
                             Repeater {
                                 model: AgentIntegrations.agents
 
-                                delegate: Controls.FormRow {
+                                delegate: FormRow {
                                     id: agentRow
 
                                     required property var modelData
@@ -636,11 +639,11 @@ Window {
                             color: control.secondaryTextColor
                         }
 
-                        Controls.FormGroup {
+                        FormGroup {
                             Repeater {
                                 model: AgentIntegrations.agents
 
-                                delegate: Controls.FormRow {
+                                delegate: FormRow {
                                     id: mcpRow
 
                                     required property var modelData
@@ -682,8 +685,8 @@ Window {
                             color: control.secondaryTextColor
                         }
 
-                        Controls.FormGroup {
-                            Controls.FormRow {
+                        FormGroup {
+                            FormRow {
                                 label: qsTr("Bring Konsoll to SSH sessions")
                                 detail: qsTr("For “ssh host” typed in a zsh or bash tab")
                                 showSeparator: false
@@ -694,7 +697,7 @@ Window {
                                 }
                             }
 
-                            Controls.FormRow {
+                            FormRow {
                                 label: qsTr("Leave these hosts alone")
                                 detail: qsTr("“host” or “user@host”, separated by spaces")
                                 enabled: AgentIntegrations.sshIntegration
@@ -719,10 +722,10 @@ Window {
                             wrapMode: Text.Wrap
                         }
 
-                        Controls.FormGroup {
+                        FormGroup {
                             Layout.topMargin: 12
 
-                            Controls.FormRow {
+                            FormRow {
                                 label: qsTr("Notify when an agent needs you")
                                 detail: qsTr("When it waits for you, finishes or fails while you look elsewhere")
                                 showSeparator: false
@@ -741,8 +744,8 @@ Window {
                     spacing: 6
                     enabled: Updater.available
 
-                    Controls.FormGroup {
-                        Controls.FormRow {
+                    FormGroup {
+                        FormRow {
                             label: qsTr("Check for updates automatically")
                             detail: Updater.lastCheck.getTime() ? qsTr("Last checked %1").arg(Updater.lastCheck.toLocaleString(Qt.locale(), Locale.ShortFormat)) : qsTr("Not checked yet")
                             showSeparator: false
@@ -753,7 +756,7 @@ Window {
                             }
                         }
 
-                        Controls.FormRow {
+                        FormRow {
                             label: qsTr("Download updates automatically")
                             detail: qsTr("Installed when you quit Konsoll")
                             enabled: Updater.automaticChecks
@@ -765,7 +768,7 @@ Window {
                             }
                         }
 
-                        Controls.FormRow {
+                        FormRow {
                             label: qsTr("Updates")
                             detail: qsTr("Beta versions bring new features earlier, for testing")
 

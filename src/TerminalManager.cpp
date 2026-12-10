@@ -440,6 +440,7 @@ TerminalBackend *TerminalManager::createSession()
 {
     auto session = std::make_unique<TerminalBackend>();
     auto *sessionPtr = session.get();
+    postNotificationsOf(sessionPtr);
     connectSession(sessionPtr);
     m_sessions.push_back(std::move(session));
     return sessionPtr;

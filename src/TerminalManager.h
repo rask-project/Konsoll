@@ -154,7 +154,7 @@ class TerminalManager : public QObject
 
     Q_PROPERTY(QObject *window READ window WRITE setWindow NOTIFY windowChanged)
     Q_PROPERTY(QVariantList workspaces READ workspaces NOTIFY workspacesChanged)
-    Q_PROPERTY(QObject *activeSession READ activeSession NOTIFY activeSessionChanged)
+    Q_PROPERTY(konsoll::TerminalBackend *activeSession READ activeSession NOTIFY activeSessionChanged)
     Q_PROPERTY(int activeWorkspaceIndex READ activeWorkspaceIndex NOTIFY activeWorkspaceChanged)
 
 public:
@@ -174,7 +174,7 @@ public:
     void setWindow(QObject *window);
 
     QVariantList workspaces() const;
-    QObject *activeSession() const { return m_activeSession; }
+    TerminalBackend *activeSession() const { return m_activeSession; }
     int activeWorkspaceIndex() const;
 
     Q_INVOKABLE void start();

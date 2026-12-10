@@ -95,6 +95,7 @@ signals:
     void defaultCursorChanged();
 
 protected:
+    void componentComplete() override;
     QSGNode *updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *data) override;
 
 private:

@@ -88,7 +88,7 @@ using konsoll::TerminalManager;
 
 TerminalBackend *activeSession(TerminalManager &manager)
 {
-    return static_cast<TerminalBackend *>(manager.activeSession());
+    return manager.activeSession();
 }
 
 } // namespace

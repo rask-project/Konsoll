@@ -1,16 +1,21 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Basic as Basic
+import QtQuick.Effects
 
-import "controls" as Controls
+import Rask.Controls
 
+// A terminal pane: renders `session` (a TerminalBackend), takes the keyboard
+// while `active`, and handles the mouse (selection, links, previews, mouse
+// reporting), find, file drops and the scroll bar. Whoever shows it decides
+// what activates it, what its context menu holds and where a terminal editor
+// for a Cmd+clicked file runs: those arrive as signals.
 Item {
     id: view
 
     required property font terminalFont
     required property int cursorShape
     required property bool cursorBlink
-    required property TerminalManager sessionManager
 
     // Measured from the font by the native renderer.
     readonly property real cellWidth: renderer.cellWidth
@@ -24,11 +29,10 @@ Item {
     readonly property color systemForeground: appPalette.windowText
     readonly property int totalLines: view.session ? view.session.maxScrollOffset + view.session.rows : 0
 
-    property var session: null
+    property TerminalBackend session: null
     property bool active: false
-    // The view is its window's only session (the editor): no splits, and a
-    // terminal editor for a Cmd+clicked file opens in a window of its own.
-    property bool singleSession: false
+    // The hidden text field that takes the keyboard, to give the focus back to.
+    readonly property Item inputItem: input
     property string transferError: ""
     // A finished transfer, shown for a moment; an error wins, then what is
     // being transferred now.
@@ -38,8 +42,13 @@ Item {
     property real horizontalAccumulator: 0
     property bool _syncingScrollBar: false
 
-    // A Cmd+clicked file's terminal editor, when the view is a single session.
-    signal editorWindowRequested(string directory, string command)
+    // A press on an inactive view (it takes the press), or a right click.
+    signal activateRequested
+    // A right click at (x, y) in the view's coordinates.
+    signal contextMenuRequested(real x, real y)
+    // A Cmd+clicked file opens in the terminal editor of Settings >
+    // Terminal: `command` is to be typed in a new session in `directory`.
+    signal editorTabRequested(string title, string directory, string command)
 
     onSystemBackgroundChanged: applySystemColors()
     onSystemForegroundChanged: applySystemColors()
@@ -70,6 +79,11 @@ Item {
     }
 
     Component.onCompleted: focusInputIfActive()
+
+    // Find (Cmd+F).
+    function openSearch() {
+        searchPanel.openSearch();
+    }
 
     function focusInputIfActive() {
         if (active) {
@@ -165,12 +179,12 @@ Item {
             const reportAllKeys = view.session && (view.session.keyboardFlags & 8) !== 0;
             if (hasCommand || hasOption || hasPhysicalControl || isSpecialKey || isKeypadKey || reportAllKeys) {
                 if (hasCommand && event.key === Qt.Key_F) {
-                    searchBar.openSearch();
+                    searchPanel.openSearch();
                     event.accepted = true;
                     return;
                 }
                 if (view.session)
-                    view.sessionManager.routeKeyEvent(view.session, event.key, event.text, event.modifiers, event.isAutoRepeat ? 2 : 1);
+                    view.session.keyEvent(event.key, event.text, event.modifiers, event.isAutoRepeat ? 2 : 1);
                 event.accepted = true;
             }
         }
@@ -186,7 +200,7 @@ Item {
             selectionArea.updateLinkHover(linkModifiers);
             // Kitty "report event types" (flag 2): key releases too.
             if (view.active && view.session && (view.session.keyboardFlags & 2) !== 0 && !event.isAutoRepeat)
-                view.sessionManager.routeKeyEvent(view.session, event.key, event.text, event.modifiers, 3);
+                view.session.keyEvent(event.key, event.text, event.modifiers, 3);
         }
 
         onTextChanged: {
@@ -200,7 +214,7 @@ Item {
             }
             if (text.length > 0) {
                 if (view.session)
-                    view.sessionManager.routeTextInput(view.session, text);
+                    view.session.writeText(text);
                 _clearing = true;
                 text = "";
                 _clearing = false;
@@ -238,12 +252,8 @@ Item {
             selectionArea.refreshLinkHover();
         }
 
-        // A Cmd+clicked file opens in the terminal editor of Settings > Terminal.
         function onEditorTabRequested(title, directory, command) {
-            if (view.singleSession)
-                view.editorWindowRequested(directory, command);
-            else
-                view.sessionManager.addWorkspaceRunning(title, directory, command);
+            view.editorTabRequested(title, directory, command);
         }
     }
 
@@ -323,7 +333,7 @@ Item {
         }
     }
 
-    // Native scene-graph renderer (src/TerminalRenderer.h): pulls the
+    // Native scene-graph renderer (TerminalRenderer.h): pulls the
     // session's grid in C++ on frameReady and redraws only the dirty rows.
     TerminalRenderer {
         id: renderer
@@ -551,10 +561,9 @@ Item {
             selectionArea.hidePreview();
             if (!view.session)
                 return;
-            const wasActive = view.session === view.sessionManager.activeSession;
-            if (!wasActive) {
+            if (!view.active) {
                 selectionArea._activationClick = true;
-                view.sessionManager.activateSession(view.session);
+                view.activateRequested();
                 mouse.accepted = true;
                 return;
             }
@@ -627,11 +636,9 @@ Item {
                     selectionArea._inTriple = false;
                 }
             } else if (mouse.button === Qt.RightButton) {
-                view.sessionManager.activateSession(view.session);
-                // popup(x, y) positions the menu relative to its parent item,
-                // so map the click into that parent's space (not global screen).
+                view.activateRequested();
                 const p = selectionArea.mapToItem(view, mouse.x, mouse.y);
-                contextMenu.popup(p.x, p.y);
+                view.contextMenuRequested(p.x, p.y);
             }
         }
 
@@ -741,197 +748,74 @@ Item {
         }
     }
 
-    // Measures the agent labels and the Send items, so the menus fit them (a
-    // menu is otherwise 200 px wide and elides them).
-    TextMetrics {
-        id: agentLabelMetrics
-        font: contextMenu.font
-    }
+    // Find (Cmd+F): Rask's search bar in a card over the pane's top right.
+    Rectangle {
+        id: searchPanel
 
-    Controls.Menu {
-        id: contextMenu
-
-        width: Math.max(implicitWidth, sendItemWidth)
-
-        // Read as the menu opens: the agent panes text can go to (same tab
-        // first), and what there is to send. With several agents, the items
-        // become submenus listing them.
-        property var agentTargets: []
-        property string selectedText: ""
-        property string lastCommand: ""
-        readonly property bool oneAgent: agentTargets.length === 1
-        property real agentMenuWidth: 0
-        property real sendItemWidth: 0
-        property Controls.Menu selectionMenu: Controls.Menu {
-            title: qsTr("Send Selection To")
-            width: Math.max(implicitWidth, contextMenu.agentMenuWidth)
-
-            Instantiator {
-                model: contextMenu.agentTargets
-                delegate: Controls.MenuItem {
-                    required property var modelData
-                    text: modelData.label
-                    onTriggered: view.sessionManager.sendToAgent(modelData.session, contextMenu.selectedText)
-                }
-                onObjectAdded: (index, object) => contextMenu.selectionMenu.insertItem(index, object)
-                onObjectRemoved: (index, object) => contextMenu.selectionMenu.removeItem(object)
-            }
-        }
-        property Controls.Menu commandMenu: Controls.Menu {
-            title: qsTr("Send Last Command To")
-            width: Math.max(implicitWidth, contextMenu.agentMenuWidth)
-
-            Instantiator {
-                model: contextMenu.agentTargets
-                delegate: Controls.MenuItem {
-                    required property var modelData
-                    text: modelData.label
-                    onTriggered: view.sessionManager.sendToAgent(modelData.session, contextMenu.lastCommand)
-                }
-                onObjectAdded: (index, object) => contextMenu.commandMenu.insertItem(index, object)
-                onObjectRemoved: (index, object) => contextMenu.commandMenu.removeItem(object)
-            }
+        function openSearch() {
+            visible = true;
+            searchBar.focusFind();
+            searchBar.search();
         }
 
-        // Takes `menu` out of the context menu (kept, not destroyed).
-        function takeSubmenu(menu) {
-            for (let i = 0; i < count; ++i) {
-                if (menuAt(i) === menu) {
-                    takeMenu(i);
-                    return;
-                }
-            }
+        function closeSearch() {
+            visible = false;
+            if (view.session)
+                view.session.clearSearch();
+            input.forceActiveFocus();
         }
 
-        onAboutToShow: {
-            agentTargets = view.session ? view.sessionManager.agentSessionsFor(view.session) : [];
-            const any = agentTargets.length > 0;
-            selectedText = any ? view.session.selectionText() : "";
-            lastCommand = any ? view.session.lastCommandText() : "";
-            agentMenuWidth = agentTargets.reduce((widest, target) => {
-                agentLabelMetrics.text = target.label;
-                return Math.max(widest, agentLabelMetrics.advanceWidth + 64);
-            }, 0);
-            const sendItems = oneAgent ? [selectedText !== "" ? sendSelectionItem.text : "", lastCommand !== "" ? sendCommandItem.text : ""] : [];
-            sendItemWidth = sendItems.reduce((widest, text) => {
-                agentLabelMetrics.text = text;
-                return text === "" ? widest : Math.max(widest, agentLabelMetrics.advanceWidth + 64);
-            }, 0);
-            takeSubmenu(selectionMenu);
-            takeSubmenu(commandMenu);
-            if (agentTargets.length > 1) {
-                if (lastCommand !== "")
-                    insertMenu(0, commandMenu);
-                if (selectedText !== "")
-                    insertMenu(0, selectionMenu);
-            }
-        }
-
-        Controls.MenuItem {
-            id: sendSelectionItem
-
-            visible: contextMenu.oneAgent && contextMenu.selectedText !== ""
-            height: visible ? implicitHeight : 0
-            text: qsTr("Send Selection to Agent")
-            onTriggered: view.sessionManager.sendToAgent(contextMenu.agentTargets[0].session, contextMenu.selectedText)
-        }
-
-        Controls.MenuItem {
-            id: sendCommandItem
-
-            visible: contextMenu.oneAgent && contextMenu.lastCommand !== ""
-            height: visible ? implicitHeight : 0
-            text: qsTr("Send Last Command to Agent")
-            onTriggered: view.sessionManager.sendToAgent(contextMenu.agentTargets[0].session, contextMenu.lastCommand)
-        }
-
-        MenuSeparator {
-            visible: contextMenu.agentTargets.length > 0 && (contextMenu.selectedText !== "" || contextMenu.lastCommand !== "")
-            height: visible ? implicitHeight : 0
-        }
-
-        Controls.MenuItem {
-            visible: !view.singleSession
-            height: visible ? implicitHeight : 0
-            text: qsTr("Split Side by Side")
-            onTriggered: {
-                view.sessionManager.activateSession(view.session);
-                view.sessionManager.splitActive(Qt.Horizontal);
-            }
-        }
-
-        Controls.MenuItem {
-            visible: !view.singleSession
-            height: visible ? implicitHeight : 0
-            text: qsTr("Split Top and Bottom")
-            onTriggered: {
-                view.sessionManager.activateSession(view.session);
-                view.sessionManager.splitActive(Qt.Vertical);
-            }
-        }
-
-        MenuSeparator {
-            visible: !view.singleSession
-            height: visible ? implicitHeight : 0
-        }
-
-        Controls.MenuItem {
-            text: qsTr("Save Buffer or Selection…")
-            onTriggered: saveTextDialog.openFor(view.session, input)
-        }
-
-        MenuSeparator {}
-
-        Controls.MenuItem {
-            text: qsTr("Copy")
-            onTriggered: view.session.copySelection()
-        }
-
-        Controls.MenuItem {
-            text: qsTr("Paste")
-            onTriggered: view.session.paste()
-        }
-
-        Controls.MenuItem {
-            text: qsTr("Select All")
-            onTriggered: view.session.selectAll()
-        }
-
-        Controls.MenuItem {
-            text: qsTr("Clear Buffer")
-            onTriggered: view.session.clearBuffer()
-        }
-    }
-
-    Controls.SaveTextDialog {
-        id: saveTextDialog
-    }
-
-    Controls.AgentConnectBanner {
-        session: view.session
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.margins: 12
-        z: 10
-    }
-
-    Controls.AgentReadRequestBanner {
-        session: view.session
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.margins: 12
-        z: 11
-    }
-
-    Controls.SearchBar {
-        id: searchBar
-
-        session: view.session
+        visible: false
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.margins: 12
         z: 10
-        onCloseRequested: input.forceActiveFocus()
+        width: Math.min(420, view.width - 24)
+        height: searchBar.implicitHeight - 1
+        radius: 10
+        // The bar's own hairline lies just outside the card.
+        clip: true
+        color: Qt.rgba(appPalette.window.r, appPalette.window.g, appPalette.window.b, 0.95)
+        border.color: appPalette.mid
+        layer.enabled: true
+
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            shadowColor: "black"
+            shadowOpacity: 0.4
+            shadowBlur: 0.35
+            blurMax: 16
+            shadowVerticalOffset: 3
+        }
+
+        SearchBar {
+            id: searchBar
+
+            function search() {
+                if (!view.session)
+                    return;
+                const count = view.session.search(text, regularExpression, caseSensitive);
+                matchCount = Math.max(0, count);
+                error = count < 0 ? qsTr("Invalid expression") : "";
+                currentMatch = view.session.searchCurrentIndex() - 1;
+            }
+
+            function step(backwards) {
+                if (!view.session)
+                    return;
+                view.session.searchNext(backwards);
+                currentMatch = view.session.searchCurrentIndex() - 1;
+            }
+
+            anchors.fill: parent
+            anchors.bottomMargin: -1
+            onTextChanged: search()
+            onCaseSensitiveChanged: search()
+            onRegularExpressionChanged: search()
+            onNext: step(false)
+            onPrevious: step(true)
+            onDone: searchPanel.closeSearch()
+        }
     }
 
     // Thin scrollbar on the right edge, matching the canvas vertically.

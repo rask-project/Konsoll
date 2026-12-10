@@ -5,11 +5,10 @@
 #include "FileDrag.h"
 #include "ImagePreview.h"
 #include "KeyEncoder.h"
-#include "NativeDialogs.h"
 #include "NativeKeyTracker.h"
-#include "Notifications.h"
 #include "ProcessKind.h"
 #include "ScrollbackSettings.h"
+#include "TerminalDialogs.h"
 #include "TextLinks.h"
 #include "term/Grapheme.h"
 #include "term/Palette.h"
@@ -241,7 +240,7 @@ void TerminalBackend::handleRequests()
                 !(m_agentState != AgentState::None &&
                   settings.value(QStringLiteral("General/agentNotifications"), true).toBool())) {
                 const QString title = QString::fromUtf8(request.data);
-                postNotification(title.isEmpty() ? m_title : title, QString::fromUtf8(request.body), m_remoteHostToken);
+                emit notificationRequested(title.isEmpty() ? m_title : title, QString::fromUtf8(request.body));
             }
             break;
         default:
@@ -254,7 +253,7 @@ void TerminalBackend::handleRequests()
 void TerminalBackend::answerClipboardRead(const QByteArray &selection)
 {
     const int policy = QSettings().value(QStringLiteral("General/clipboardRead"), 1).toInt();
-    if (policy == 0 || !m_worker || (policy == 1 && !NativeDialogs::confirmClipboardRead(m_title))) {
+    if (policy == 0 || !m_worker || (policy == 1 && !terminaldialogs::confirmClipboardRead(m_title))) {
         return;
     }
     const QByteArray text = QGuiApplication::clipboard()->text().toUtf8();
@@ -338,6 +337,15 @@ void TerminalBackend::startReplay(int cols, int rows, const QByteArray &bytes)
     m_state = SessionState::Running;
     onData(bytes);
     emit frameReady();
+}
+
+void TerminalBackend::setFileLinksHandled(bool handled)
+{
+    if (m_fileLinksHandled == handled) {
+        return;
+    }
+    m_fileLinksHandled = handled;
+    emit fileLinksHandledChanged();
 }
 
 bool TerminalBackend::close()
@@ -1167,6 +1175,14 @@ bool TerminalBackend::openLinkAt(int row, int col)
         return QDesktopServices::openUrl(url);
     }
     const QString path = url.toLocalFile();
+    if (m_fileLinksHandled) {
+        emit fileLinkActivated(
+            path,
+            link.value(QStringLiteral("line")).toInt(),
+            link.value(QStringLiteral("column")).toInt()
+        );
+        return true;
+    }
     bool opened = false;
     const QString command = openFileLink(
         path,
@@ -1359,7 +1375,7 @@ void TerminalBackend::clearBuffer()
     scheduleFrame();
 }
 
-int TerminalBackend::search(const QString &query, bool regex)
+int TerminalBackend::search(const QString &query, bool regex, bool caseSensitive)
 {
     m_searchMatches.clear();
     m_searchIndex = -1;
@@ -1368,7 +1384,10 @@ int TerminalBackend::search(const QString &query, bool regex)
         return 0;
     }
     Screen &screen = m_terminal->screen();
-    const QRegularExpression expression(regex ? query : QRegularExpression::escape(query));
+    const QRegularExpression expression(
+        regex ? query : QRegularExpression::escape(query),
+        caseSensitive ? QRegularExpression::NoPatternOption : QRegularExpression::CaseInsensitiveOption
+    );
     if (!expression.isValid()) {
         scheduleFrame();
         return -1;

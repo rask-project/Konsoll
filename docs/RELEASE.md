@@ -195,7 +195,7 @@ previous stable tag, skipping the pre-releases in between.
 ## Updates (Sparkle)
 
 Konsoll updates itself with [Sparkle](https://sparkle-project.org)
-(`src/Updater.mm`, version pinned in `cmake/Sparkle.cmake`). It reads the
+(`Rask.Updater`, version pinned in `external/rask/cmake/RaskSparkle.cmake`). It reads the
 appcast at `KONSOLL_UPDATE_FEED_URL`, by default `appcast.xml` on the
 repository's `appcast` branch:
 
@@ -230,10 +230,10 @@ off while `KONSOLL_UPDATE_PUBLIC_KEY` is empty.
 ### One-time setup of the signing key
 
 Sparkle's tools are in the build tree after configuring
-(`build/<dir>/_deps/sparkle-<version>/bin`):
+(`build/<dir>/external/rask/_deps/sparkle-<version>/bin`):
 
 ```sh
-SPARKLE_BIN=$(echo build/release/_deps/sparkle-*/bin)
+SPARKLE_BIN=$(echo build/release/external/rask/_deps/sparkle-*/bin)
 "$SPARKLE_BIN/generate_keys"            # creates the key in the login keychain, prints the public key
 "$SPARKLE_BIN/generate_keys" -x sparkle-private-key.txt
 gh secret set SPARKLE_ED_PRIVATE_KEY < sparkle-private-key.txt

@@ -2,6 +2,9 @@ import QtQuick
 import QtQuick.Controls
 import QtCore
 
+import Rask.Dialogs
+import Rask.Window
+
 Window {
     id: appWindow
 
@@ -444,7 +447,7 @@ Window {
 
             MenuItem {
                 text: qsTr("About Qt")
-                onTriggered: appWindow.aboutDialog.openAboutQt()
+                onTriggered: appWindow.windowManager.aboutQtDialog.open()
             }
 
             MenuItem {
@@ -626,14 +629,19 @@ Window {
         id: saveTextDialog
     }
 
-    WindowTranslucency {
+    NativeWindow {
         id: translucency
 
         window: appWindow
-        color: sessionManager.activeSession ? sessionManager.activeSession.backgroundColor : 0xff141414
+        color: appWindow.terminalColor(sessionManager.activeSession ? sessionManager.activeSession.backgroundColor : 0xff141414)
         alpha: appWindow.settings.windowAlpha
-        blurEnabled: appWindow.settings.blurEnabled
-        fullScreen: appWindow.visibility === Window.FullScreen
+        blur: appWindow.settings.blurEnabled
+        unifiedToolbar: appWindow.visibility !== Window.FullScreen
+    }
+
+    // A session's colors are ARGB numbers.
+    function terminalColor(argb: int): color {
+        return Qt.rgba(((argb >> 16) & 255) / 255, ((argb >> 8) & 255) / 255, (argb & 255) / 255, 1);
     }
 
     WindowState {
@@ -667,7 +675,7 @@ Window {
         id: workspaceView
 
         sessionManager: sessionManager
-        windowTranslucency: translucency
+        nativeWindow: translucency
         fullScreen: appWindow.visibility === Window.FullScreen
         terminalFont: appWindow.terminalFont
         cursorShape: appWindow.settings.cursorShape

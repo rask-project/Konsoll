@@ -1,8 +1,10 @@
+#include "TerminalEnvironment.h"
 #include "TerminalRenderer.h"
 
 #include "term/Grapheme.h"
 
 #include <QFontMetricsF>
+#include <QQmlEngine>
 #include <QQuickWindow>
 #include <QSGClipNode>
 #include <QSGGeometry>
@@ -426,6 +428,12 @@ QRectF TerminalRenderer::cellSpan(int row, int col, int count) const
         row >= 0 && row < static_cast<int>(m_rows.size()) && m_rows[static_cast<std::size_t>(row)].lineSize != 0;
     const qreal width = doubled ? 2.0 * m_cellWidth : m_cellWidth;
     return {col * width, row * m_cellHeight, count * width, m_cellHeight};
+}
+
+void TerminalRenderer::componentComplete()
+{
+    QQuickItem::componentComplete();
+    prepareTerminalEnvironment(qmlEngine(this));
 }
 
 QSGNode *TerminalRenderer::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*data*/)

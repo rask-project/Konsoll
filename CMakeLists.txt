@@ -62,9 +62,27 @@ find_package(Qt6 6.12 REQUIRED COMPONENTS Quick QuickControls2 QuickDialogs2 Svg
 
 qt_standard_project_setup(REQUIRES 6.12)
 
+# The shared Rask modules (git submodule): native window and glass, dialogs,
+# settings controls and Sparkle updates (Rask.Updater downloads Sparkle).
+# Added before -Wpadded below: Qt's code generated for them would trip it.
+set(RASK_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(RASK_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+add_subdirectory(external/rask)
+set(KONSOLL_RASK_LIBRARIES Rask::Platform Rask::Window Rask::Dialogs Rask::Controls Rask::Updater)
+
 # Flag padded/misaligned class layouts in Debug (see the alignment rule in
 # AGENTS.md). Generator expression scopes it to Debug configs only.
 add_compile_options($<$<CONFIG:Debug>:-Wpadded>)
+
+# The terminal itself (terminal/README.md): a static library and the QML
+# module Konsoll.Terminal, which other applications embed too.
+set(KONSOLL_RASK_QML_DIR "${CMAKE_CURRENT_BINARY_DIR}/external/rask/qml" CACHE PATH "" FORCE)
+add_subdirectory(terminal)
+
+option(KONSOLL_BUILD_EXAMPLES "Build examples/ (an app embedding the terminal)" OFF)
+if(KONSOLL_BUILD_EXAMPLES)
+    add_subdirectory(examples/embed)
+endif()
 
 include(cmake/AppIcons.cmake)
 
@@ -86,26 +104,10 @@ set(KONSOLL_UPDATE_FEED_URL "${default_feed_url}" CACHE STRING
 set(KONSOLL_UPDATE_PUBLIC_KEY "hb9+LAm6J+NKJX6j3LRQL/G4iV4h1/eJOwS/lYJPDto=" CACHE STRING
     "Sparkle EdDSA public key (empty turns the updater off)")
 
-include(cmake/Sparkle.cmake)
-
-set(KONSOLL_SPARKLE_PLIST_KEYS "")
-if(KONSOLL_UPDATE_FEED_URL AND KONSOLL_UPDATE_PUBLIC_KEY)
-    string(CONCAT KONSOLL_SPARKLE_PLIST_KEYS
-        "\t<key>SUFeedURL</key>\n"
-        "\t<string>${KONSOLL_UPDATE_FEED_URL}</string>\n"
-        "\t<key>SUPublicEDKey</key>\n"
-        "\t<string>${KONSOLL_UPDATE_PUBLIC_KEY}</string>\n"
-        "\t<key>SUVerifyUpdateBeforeExtraction</key>\n"
-        "\t<true/>\n"
-        # Updates are on by default, without Sparkle's first-run question:
-        # checked daily, downloaded in the background and installed on quit.
-        # Settings > Updates turns them off.
-        "\t<key>SUEnableAutomaticChecks</key>\n"
-        "\t<true/>\n"
-        "\t<key>SUAutomaticallyUpdate</key>\n"
-        "\t<true/>\n"
-    )
-endif()
+rask_sparkle_plist_keys(KONSOLL_SPARKLE_PLIST_KEYS
+    FEED_URL "${KONSOLL_UPDATE_FEED_URL}"
+    PUBLIC_KEY "${KONSOLL_UPDATE_PUBLIC_KEY}"
+)
 
 qt_add_executable(konsoll
     main.cpp
@@ -117,6 +119,10 @@ qt_add_qml_module(konsoll
     URI konsoll
     VERSION 1.0
     NAMESPACE konsoll
+    # For qmllint and qmlcachegen: where Rask's modules are built.
+    IMPORT_PATH "${CMAKE_CURRENT_BINARY_DIR}/external/rask/qml" "${KONSOLL_TERMINAL_QML_DIR}"
+    # Its C++ types use the terminal's (TerminalBackend).
+    DEPENDENCIES Konsoll.Terminal
     QML_FILES
         AppSettings.qml
         Main.qml
@@ -128,29 +134,20 @@ qt_add_qml_module(konsoll
         BackgroundWindow.qml
         TerminalWorkspace.qml
         TerminalPaneLayout.qml
-        TerminalView.qml
+        TerminalPane.qml
         controls/TerminalTabStrip.qml
         controls/TerminalTabButton.qml
         controls/TabActivityIndicator.qml
-        controls/GlassSurface.qml
         controls/ToolButton.qml
         controls/AgentConnectBanner.qml
         controls/AgentReadRequestBanner.qml
-        controls/SettingsSidebarItem.qml
-        controls/FormGroup.qml
-        controls/FormRow.qml
         controls/Menu.qml
         controls/MenuItem.qml
-        controls/SearchBar.qml
     SOURCES
-        src/AboutDialog.h
-        src/AboutDialog.mm
         src/AgentCommands.cpp
         src/AgentCommands.h
         src/AgentIntegrations.cpp
         src/AgentIntegrations.h
-        src/AgentStatus.cpp
-        src/AgentStatus.h
         src/AppQuitGuard.h
         src/AppQuitGuard.mm
         src/BackgroundJobs.cpp
@@ -159,50 +156,18 @@ qt_add_qml_module(konsoll
         src/DockMenu.mm
         src/EditorMode.h
         src/EditorMode.mm
-        src/FileDrag.h
-        src/FileDrag.mm
         src/FinderIntegration.h
         src/FinderIntegration.mm
-        src/ImagePreview.h
-        src/ImagePreview.mm
-        src/KeyEncoder.cpp
-        src/KeyEncoder.h
-        src/LinkSettings.cpp
-        src/LinkSettings.h
         src/McpServer.cpp
         src/McpServer.h
         src/NativeDialogs.h
-        src/NativeKeyTracker.cpp
-        src/NativeKeyTracker.h
         src/NativeDialogs.mm
-        src/ProcessKind.cpp
-        src/ProcessKind.h
-        src/ShellFunctions.cpp
-        src/ShellFunctions.h
-        src/ShellStartup.cpp
-        src/ShellStartup.h
         src/SshIntegration.cpp
         src/SshIntegration.h
-        src/SshTransfers.cpp
-        src/SshTransfers.h
-        src/ScrollbackSettings.cpp
-        src/ScrollbackSettings.h
         src/Notifications.h
         src/Notifications.mm
-        src/TerminalBackend.cpp
-        src/TerminalBackend.h
         src/TerminalManager.cpp
         src/TerminalManager.h
-        src/TerminalRenderer.cpp
-        src/TerminalRenderer.h
-        src/TextLinks.cpp
-        src/TextLinks.h
-        src/Updater.h
-        src/Updater.mm
-        src/pty/PtyProcess.cpp
-        src/pty/PtyProcess.h
-        src/pty/PtyWorker.cpp
-        src/pty/PtyWorker.h
         src/parserselftest.cpp
         src/renderdump.cpp
         src/renderdump.h
@@ -210,31 +175,6 @@ qt_add_qml_module(konsoll
         src/screendump.h
         src/selftest.cpp
         src/selftest.h
-        src/term/Cell.h
-        src/term/Charsets.cpp
-        src/term/Charsets.h
-        src/term/CharWidth.cpp
-        src/term/CharWidth.h
-        src/term/Grapheme.cpp
-        src/term/Grapheme.h
-        src/term/Graphics.cpp
-        src/term/Graphics.h
-        src/term/Palette.cpp
-        src/term/Palette.h
-        src/term/Screen.cpp
-        src/term/Screen.h
-        src/term/Scrollback.cpp
-        src/term/Scrollback.h
-        src/term/ScreenRect.cpp
-        src/term/Terminal.cpp
-        src/term/Terminal.h
-        src/term/TerminalReports.cpp
-        src/GlassEffect.cpp
-        src/GlassEffect.h
-        src/MacOSTranslucency.mm
-        src/MacOSTranslucency.h
-        src/WindowTranslucency.cpp
-        src/WindowTranslucency.h
         src/WindowScreen.cpp
         src/WindowScreen.h
         src/WindowRegistry.cpp
@@ -252,16 +192,6 @@ qt_add_resources(konsoll "/"
         assets/konsoll.png
         assets/konsoll-nvim.icns
         assets/konsoll-nvim.png
-        assets/qtlogo-64.png
-
-        shell-integration/konsoll.zsh
-        shell-integration/konsoll.bash
-        shell-integration/konsoll.fish
-        shell-integration/konsoll-agent-hook
-        shell-integration/konsoll-ssh.sh
-        shell-integration/konsoll-remote.sh
-        shell-integration/konsoll.sh
-        shell-integration/konsoll-remote-hook
         integrations/opencode/konsoll.js
 )
 
@@ -341,19 +271,14 @@ target_link_libraries(konsoll
     "-framework QuickLookThumbnailing"
     "-framework UniformTypeIdentifiers"
     "-framework UserNotifications"
-    "-framework Sparkle"
-    z
+    Konsoll::Terminal
+    Konsoll::TerminalPlugin
+    ${KONSOLL_RASK_LIBRARIES}
 )
 
-# Sparkle.framework is embedded in the bundle's Frameworks directory, which
-# Qt already puts on the executable's rpath.
-get_filename_component(sparkle_framework_dir "${SPARKLE_FRAMEWORK}" DIRECTORY)
-# -iframework: a system framework path, so its headers raise no warnings.
-target_compile_options(konsoll PRIVATE "-iframework${sparkle_framework_dir}")
-target_link_options(konsoll PRIVATE "-F${sparkle_framework_dir}")
 # The editor's copy of the executable, four levels down in
-# Contents/Helpers/<editor>.app/Contents/MacOS, finds Sparkle (and, deployed,
-# Qt: cmake/EditorHelper.cmake) in the outer bundle's Frameworks.
+# Contents/Helpers/<editor>.app/Contents/MacOS, finds Rask and Sparkle (and,
+# deployed, Qt: cmake/EditorHelper.cmake) in the outer bundle's Frameworks.
 target_link_options(konsoll PRIVATE "LINKER:-rpath,@executable_path/../../../../Frameworks")
 
 install(TARGETS konsoll
@@ -366,15 +291,9 @@ if(APPLE)
     # The linker signs the executable alone, leaving the bundle's Info.plist
     # unbound: macOS then refuses notifications (UNErrorDomain 1, no prompt).
     # Sign the build tree's bundle ad hoc; the install step signs it again.
-    # Sparkle.framework goes in first (ditto keeps its symlinks), so the
-    # signature covers it.
-    add_custom_command(TARGET konsoll POST_BUILD
-        COMMAND rm -rf "$<TARGET_BUNDLE_DIR:konsoll>/Contents/Frameworks/Sparkle.framework"
-        COMMAND ditto "${SPARKLE_FRAMEWORK}"
-            "$<TARGET_BUNDLE_DIR:konsoll>/Contents/Frameworks/Sparkle.framework"
-        COMMENT "Embedding Sparkle.framework"
-        VERBATIM
-    )
+    # Rask's libraries and Sparkle.framework go in first, so the signature
+    # covers them.
+    rask_embed_libraries(konsoll LIBRARIES ${KONSOLL_RASK_LIBRARIES})
     # The editor's helper bundle, signed before the outer one seals it.
     set(editor_bundle "$<TARGET_BUNDLE_DIR:konsoll>/Contents/Helpers/${KONSOLL_EDITOR_BUNDLE_NAME}.app")
     # Rebuilt from scratch each time: nothing left over from an older build.

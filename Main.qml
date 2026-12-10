@@ -3,10 +3,17 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtCore
 
+import Rask.Dialogs
+
 Item {
     id: manager
 
-    readonly property AboutDialog aboutDialog: AboutDialog {}
+    readonly property AboutDialog aboutDialog: AboutDialog {
+        applicationName: Qt.application.name
+        version: qsTr("Version %1").arg(Qt.application.version)
+        copyright: "Copyright © 2026 rask-project"
+    }
+    readonly property AboutQtDialog aboutQtDialog: AboutQtDialog {}
     property AppSettings settings: AppSettings {}
     // One Settings window for the whole app, like a native macOS app.
     readonly property SettingsWindow settingsWindow: SettingsWindow {

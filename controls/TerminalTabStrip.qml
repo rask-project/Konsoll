@@ -2,6 +2,9 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls.Basic
+
+import Rask.Window
+
 import "." as Controls
 
 Rectangle {
@@ -15,7 +18,7 @@ Rectangle {
     property real leadingInset: 0
     property real trailingInset: 0
     property real minimumTabWidth: 88
-    property var windowTranslucency: null
+    property NativeWindow nativeWindow: null
     property bool tabPointerPressed: false
     property int dragSourceIndex: -1
     property int dragTargetIndex: -1
@@ -47,7 +50,7 @@ Rectangle {
     signal addRequested
     signal windowDropRequested(var workspace, real globalX, real globalY)
 
-    onWindowTranslucencyChanged: updateWindowMovable()
+    onNativeWindowChanged: updateWindowMovable()
     Component.onCompleted: updateWindowMovable()
 
     // The strip's background is native Liquid Glass (drawn behind the Qt
@@ -64,7 +67,7 @@ Rectangle {
         cornerRadius: 0
     }
 
-    Controls.GlassSurface {
+    GlassSurface {
         anchors.fill: parent
         visible: !stripGlass.supported
         radius: 0
@@ -93,8 +96,8 @@ Rectangle {
     TapHandler {
         acceptedButtons: Qt.LeftButton
         onDoubleTapped: {
-            if (strip.windowTranslucency && strip.dragSourceIndex < 0)
-                strip.windowTranslucency.titleBarDoubleClicked();
+            if (strip.nativeWindow && strip.dragSourceIndex < 0)
+                strip.nativeWindow.titleBarDoubleClicked();
         }
     }
 
@@ -224,13 +227,13 @@ Rectangle {
                 break;
             }
         }
-        if (windowTranslucency)
-            windowTranslucency.setWindowMovable(dragSourceIndex < 0 && !tabPointerPressed && !overTab);
+        if (nativeWindow)
+            nativeWindow.movable = dragSourceIndex < 0 && !tabPointerPressed && !overTab;
     }
 
     function beginTabDrag(index, sceneX, sceneY) {
-        if (windowTranslucency)
-            windowTranslucency.setWindowMovable(false);
+        if (nativeWindow)
+            nativeWindow.movable = false;
         const point = strip.mapFromItem(null, sceneX, sceneY);
         dragTargetIndex = index;
         dragSourceIndex = index;

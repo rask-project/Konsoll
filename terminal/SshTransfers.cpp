@@ -1,7 +1,7 @@
 #include "SshTransfers.h"
 
 #include "AgentStatus.h"
-#include "NativeDialogs.h"
+#include "TerminalDialogs.h"
 #include "TextLinks.h"
 
 #include <QCoreApplication>
@@ -603,7 +603,7 @@ void SshAskpass::handle(const QJsonObject &request, const Reply &reply) const
     const QString prompt = request.value(QLatin1String("prompt")).toString().left(kMaxPrompt);
     // Not from inside the socket's read handler: the dialog runs a modal loop.
     QTimer::singleShot(0, QCoreApplication::instance(), [host, prompt, reply] {
-        const std::optional<QString> answer = NativeDialogs::answerSshPrompt(host, prompt);
+        const std::optional<QString> answer = terminaldialogs::answerSshPrompt(host, prompt);
         reply(
             answer ? QJsonObject{{QStringLiteral("ok"), true}, {QStringLiteral("answer"), *answer}}
                    : QJsonObject{{QStringLiteral("ok"), false}}

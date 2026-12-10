@@ -55,6 +55,10 @@ default) or **Stable and beta**, which also offers pre-releases
 
 ## Build
 
+The shared [Rask](https://github.com/rask-project/rask) modules are a git
+submodule: clone with `git clone --recurse-submodules`, or run
+`git submodule update --init` in an existing clone.
+
 ```sh
 # Configure (point CMAKE_PREFIX_PATH at your Qt 6.12)
 cmake -S . -B build -G Ninja \
@@ -814,26 +818,25 @@ An in-house VT500-style state machine (no `libvterm`), validated against
 
 ### Window translucency
 
-The see-through look is driven by a configurable QML component:
+The see-through look is Rask's `NativeWindow` (`Rask.Window`), bound in
+`TerminalWindow.qml`:
 
 ```qml
-WindowTranslucency {
+NativeWindow {
     window: appWindow
-    color: SessionManager.activeSession.backgroundColor   // tint = terminal bg
-    alpha: 0.85
-    blurEnabled: true
+    color: appWindow.terminalColor(sessionManager.activeSession.backgroundColor) // tint = terminal bg
+    alpha: appWindow.settings.windowAlpha
+    blur: appWindow.settings.blurEnabled
 }
 ```
 
-- `color` — the tint color, as a `uint` ARGB value (0xAARRGGBB). Bound to the
-  active session's `backgroundColor` so it follows the terminal's background.
-- `alpha` — the see-through level (0.85 ≈ the accepted `opacity: 0.85` look).
-- `blurEnabled` — enables the native macOS window blur (enabled by default).
+- `color` — the tint color, following the active session's background.
+- `alpha` — the see-through level (0.85 by default).
+- `blur` — the native macOS window blur (on by default).
 
-The native side is Objective-C++ (`src/MacOSTranslucency.mm`): it makes the
-`NSWindow` non-opaque and sets its background to the tint color at the given
-alpha. The QML `Window` must keep `color: "transparent"` so the backing
-surface is transparent and the native tint shows through.
+It makes the `NSWindow` non-opaque and sets its background to the tint color
+at the given alpha. The QML `Window` keeps `color: "transparent"` so the
+backing surface is transparent and the native tint shows through.
 
 ## Performance
 
@@ -888,8 +891,35 @@ konsoll/
 ├── AppSettings.qml           # persisted settings
 ├── TerminalWorkspace.qml     # per-tab workspace (split tree) + tab strip
 ├── TerminalPaneLayout.qml    # binary split layout for a workspace
-├── TerminalView.qml          # hosts TerminalRenderer + keyboard capture
-├── controls/                 # tab strip, menu, search bar, form/sidebar rows
+├── TerminalPane.qml          # a pane: TerminalView + menus, agent banners
+├── controls/                 # tab strip, menus, agent banners
+├── external/rask/            # shared Rask modules (git submodule)
+├── examples/embed/           # an app embedding the terminal
+├── terminal/                 # the terminal library, QML module Konsoll.Terminal
+│   ├── README.md             # how to embed it in another application
+│   ├── Terminal.qml          # the one-item embedding (session + view)
+│   ├── TerminalView.qml      # TerminalRenderer + keyboard, mouse, search
+│   ├── TerminalSession.h/.cpp   # owns and starts a TerminalBackend
+│   ├── TerminalBackend.h/.cpp   # QML<->C++ bridge per session
+│   ├── TerminalRenderer.h/.cpp  # scene-graph renderer for the cell grid
+│   ├── KeyEncoder.h/.cpp        # xterm / kitty key encoding
+│   ├── ShellFunctions.h/.cpp    # shell functions defined in Konsoll
+│   ├── ProcessKind.h/.cpp       # foreground program -> tab icon kind
+│   ├── NativeKeyTracker.h/.cpp  # native key codes (kitty base layout key)
+│   ├── pty/
+│   │   ├── PtyProcess.h/.cpp    # forkpty, read loop, resize, exit
+│   │   └── PtyWorker.h/.cpp     # per-session worker thread
+│   └── term/
+│       ├── Terminal.h/.cpp      # VT500 state machine + sequence handlers
+│       ├── TerminalReports.cpp  # device, mode and status reports
+│       ├── Screen.h/.cpp        # grid, scrollback, cursor, reflow
+│       ├── ScreenRect.cpp       # rectangular operations
+│       ├── Graphics.h/.cpp      # kitty, sixel and iTerm2 images
+│       ├── Grapheme.h/.cpp      # grapheme clusters, kitty placeholders
+│       ├── Charsets.h/.cpp      # G0–G3 and NRCS charsets
+│       ├── Palette.h/.cpp       # 256-color palette
+│       ├── CharWidth.h/.cpp     # wide-character table
+│       └── Cell.h               # cell struct
 ├── shell-integration/        # OSC 133 snippets (zsh/bash/fish)
 ├── tests/fixtures/           # recorded regression fixtures
 ├── tools/                    # vtdrive.py, regress.py, format-code.sh
@@ -901,35 +931,11 @@ konsoll/
 │   ├── SCREENSHOTS.md        # how the README screenshots and GIFs are made
 │   └── images/               # README screenshots and GIFs
 └── src/
-    ├── TerminalBackend.h/.cpp   # QML<->C++ bridge per session
     ├── TerminalManager.h/.cpp   # a window's workspaces, splits and sessions
     ├── WindowRegistry.h/.cpp    # the open windows' managers
     ├── BackgroundJobs.h/.cpp    # background commands and saved commands
-    ├── ShellFunctions.h/.cpp    # shell functions defined in Konsoll
-    ├── TerminalRenderer.h/.cpp  # scene-graph renderer for the cell grid
-    ├── KeyEncoder.h/.cpp        # xterm / kitty key encoding
-    ├── ProcessKind.h/.cpp       # foreground program -> tab icon kind
-    ├── NativeKeyTracker.h/.cpp  # native key codes (kitty base layout key)
-    ├── pty/
-    │   ├── PtyProcess.h/.cpp    # forkpty, read loop, resize, exit
-    │   └── PtyWorker.h/.cpp     # per-session worker thread
-    ├── term/
-    │   ├── Terminal.h/.cpp      # VT500 state machine + sequence handlers
-    │   ├── TerminalReports.cpp  # device, mode and status reports
-    │   ├── Screen.h/.cpp        # grid, scrollback, cursor, reflow
-    │   ├── ScreenRect.cpp       # rectangular operations
-    │   ├── Graphics.h/.cpp      # kitty, sixel and iTerm2 images
-    │   ├── Grapheme.h/.cpp      # grapheme clusters, kitty placeholders
-    │   ├── Charsets.h/.cpp      # G0–G3 and NRCS charsets
-    │   ├── Palette.h/.cpp       # 256-color palette
-    │   ├── CharWidth.h/.cpp     # wide-character table
-    │   └── Cell.h               # cell struct
-    ├── MacOSTranslucency.h/.mm  # native see-through window and glass views
-    ├── WindowTranslucency.h/.cpp# QML type: configurable window translucency
-    ├── GlassEffect.h/.cpp       # QML type: native Liquid Glass view
     ├── Notifications.h/.mm      # desktop notifications (UserNotifications)
-    ├── NativeDialogs.h/.mm      # native alerts and prompts
-    └── AboutDialog.h/.mm        # native About panel (Obj-C++)
+    └── NativeDialogs.h/.mm      # native alerts and prompts
 ```
 
 ## Scope

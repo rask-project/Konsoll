@@ -1,6 +1,10 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
+
+import Rask.Controls
+import Rask.Window
+
 import "." as Controls
 
 TabButton {
@@ -13,7 +17,6 @@ TabButton {
     property bool dragging: false
     property bool dragged: false
     property bool pointerOverTab: false
-    property var windowTranslucency: null
     property var tabStrip: null
 
     // The TerminalWindow showing this tab (its manager's window).
@@ -192,42 +195,13 @@ TabButton {
     leftPadding: 10
     rightPadding: 4
 
-    ToolTip {
-        id: titleToolTip
-
-        // Also shown for an agent's message (what it waits for, its error).
-        visible: tab.hovered && (tabLabel.implicitWidth > tabLabel.width || tab.agentMessage !== "")
-
-        x: (tab.width - width) / 2
-        y: tab.height + 6
-
-        parent: tab
-
-        delay: 600
-        timeout: -1
-
-        horizontalPadding: 12
-        verticalPadding: 8
-
+    // Also shown for an agent's message (what it waits for, its error).
+    HelpTag {
+        enabled: !tab.dragging && (tabLabel.implicitWidth > tabLabel.width || tab.agentMessage !== "")
         text: tab.agentMessage !== "" ? tab.tabTitle + "\n" + tab.agentMessage : tab.tabTitle
-        font.pixelSize: 13
-
-        contentItem: Text {
-            text: titleToolTip.text
-            color: systemPalette.windowText
-            font: titleToolTip.font
-        }
-
-        background: Rectangle {
-            radius: 8
-
-            color: Qt.rgba(systemPalette.window.r, systemPalette.window.g, systemPalette.window.b, 0.85)
-            border.width: 1
-            border.color: Qt.rgba(systemPalette.windowText.r, systemPalette.windowText.g, systemPalette.windowText.b, Application.styleHints.colorScheme === Qt.Dark ? 0.95 : 0.15)
-        }
     }
 
-    background: Controls.GlassSurface {
+    background: GlassSurface {
         id: tabGlass
 
         radius: height / 2
@@ -328,8 +302,6 @@ TabButton {
                     if (tab.tabStrip) {
                         tab.tabStrip.tabPointerPressed = true;
                         tab.tabStrip.updateWindowMovable();
-                    } else if (tab.windowTranslucency) {
-                        tab.windowTranslucency.setWindowMovable(false);
                     }
 
                     mouse.accepted = true;
@@ -379,8 +351,6 @@ TabButton {
                     if (tab.tabStrip) {
                         tab.tabStrip.tabPointerPressed = false;
                         tab.tabStrip.updateWindowMovable();
-                    } else if (tab.windowTranslucency) {
-                        tab.windowTranslucency.setWindowMovable(true);
                     }
 
                     mouse.accepted = true;
@@ -397,8 +367,6 @@ TabButton {
                     if (tab.tabStrip) {
                         tab.tabStrip.tabPointerPressed = false;
                         tab.tabStrip.updateWindowMovable();
-                    } else if (tab.windowTranslucency) {
-                        tab.windowTranslucency.setWindowMovable(true);
                     }
                 }
             }

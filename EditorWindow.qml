@@ -1,6 +1,9 @@
 import QtQuick
 import QtQuick.Controls
 
+import Rask.Dialogs
+import Rask.Window
+
 // A Neovim (Konsoll) window (EditorMain.qml): one session running nvim, with
 // no tabs, splits or shell. Closing it asks nvim to quit, so nvim asks about
 // unsaved buffers; the window closes when nvim exits.
@@ -81,14 +84,19 @@ Window {
         onWindowShouldClose: editorWindow.close()
     }
 
-    WindowTranslucency {
+    NativeWindow {
         id: translucency
 
         window: editorWindow
-        color: sessionManager.activeSession ? sessionManager.activeSession.backgroundColor : 0xff141414
+        color: editorWindow.terminalColor(sessionManager.activeSession ? sessionManager.activeSession.backgroundColor : 0xff141414)
         alpha: editorWindow.settings.windowAlpha
-        blurEnabled: editorWindow.settings.blurEnabled
-        fullScreen: editorWindow.visibility === Window.FullScreen
+        blur: editorWindow.settings.blurEnabled
+        unifiedToolbar: editorWindow.visibility !== Window.FullScreen
+    }
+
+    // A session's colors are ARGB numbers.
+    function terminalColor(argb: int): color {
+        return Qt.rgba(((argb >> 16) & 255) / 255, ((argb >> 8) & 255) / 255, (argb & 255) / 255, 1);
     }
 
     SystemPalette {
@@ -104,7 +112,7 @@ Window {
         cornerRadius: 0
     }
 
-    // The title in the transparent title bar (WindowTranslucency hides
+    // The title in the transparent title bar (NativeWindow hides
     // AppKit's), clear of the window buttons.
     Item {
         id: titleBar
@@ -146,7 +154,7 @@ Window {
         }
     }
 
-    TerminalView {
+    TerminalPane {
         anchors.fill: parent
         anchors.topMargin: titleBar.visible ? titleBar.height : 0
 
@@ -233,7 +241,7 @@ Window {
 
             MenuItem {
                 text: qsTr("About Qt")
-                onTriggered: editorWindow.aboutDialog.openAboutQt()
+                onTriggered: editorWindow.windowManager.aboutQtDialog.open()
             }
 
             MenuSeparator {}

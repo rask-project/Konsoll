@@ -22,9 +22,9 @@ below are the tab spinner animation and unbounded scrollback growth.
 
 ## Finding 1 — Unbounded scrollback is a memory bomb
 
-`Screen::m_maxScrollback` is `0` (unlimited, `src/term/Screen.h`). Every
+`Screen::m_maxScrollback` is `0` (unlimited, `terminal/term/Screen.h`). Every
 output line is stored as a full-width `Line` regardless of its content:
-140 columns × 20 bytes per `Cell` (`src/term/Cell.h`) = **2800 bytes per
+140 columns × 20 bytes per `Cell` (`terminal/term/Cell.h`) = **2800 bytes per
 line**. A program that emits short lines at full speed amplifies its output
 by roughly `columns × 20 / avg_line_bytes` — for `yes` ("y\n", 2 bytes) that
 is ~1400×.
@@ -40,7 +40,7 @@ full width.
 
 ## Finding 2 — Clearing the buffer does not release memory
 
-`Screen::clearScrollback()` (`src/term/Screen.cpp`) calls
+`Screen::clearScrollback()` (`terminal/term/Screen.cpp`) calls
 `m_scrollback.clear()` on a `std::deque<Line>`. `std::deque::clear()`
 destroys the elements but **does not return the allocated blocks to the OS**
 (verified in isolation: a deque holding 736 MiB kept a 736 MiB
@@ -67,7 +67,7 @@ refresh rate (~120 Hz) for the whole window — measured at 3.3–7.6% of a core
 even with **zero PTY output** (`sleep 60`). `sample` confirmed the render
 thread was 100% of the time in `renderSceneGraph` with the PTY idle.
 
-Known kinds (`top` → "monitor", editors, REPLs, …, `src/ProcessKind.cpp`)
+Known kinds (`top` → "monitor", editors, REPLs, …, `terminal/ProcessKind.cpp`)
 show a static icon instead and do not pay this cost — which is why the `top`
 TUI measurement came out clean at ~1%.
 
@@ -80,7 +80,7 @@ the animation when the window is not the key window.
 All three findings are fixed, plus two problems found while fixing them.
 
 **Finding 1 — scrollback storage.** History lines now live in a compacted
-`Scrollback` (`src/term/Scrollback.{h,cpp}`): content up to the last
+`Scrollback` (`terminal/term/Scrollback.{h,cpp}`): content up to the last
 non-blank cell, encoded as style runs with varint code points; the width and
 wrap flag are kept exactly. Unlimited stays the default, and Settings ▸
 Terminal offers a line limit (`ScrollbackSettings`, `General/scrollbackLines`,

@@ -1,5 +1,6 @@
 #include "BackgroundJobs.h"
 
+#include "Notifications.h"
 #include "TerminalBackend.h"
 #include "TerminalManager.h"
 
@@ -332,6 +333,7 @@ BackgroundJobs::run(const QString &command, const QString &directory, const QStr
     session->resize(kInitialColumns, kInitialRows);
     session->setFocused(false);
     TerminalBackend *sessionPtr = session.get();
+    postNotificationsOf(sessionPtr);
     BackgroundJob *job = addJob(std::move(session), title.trimmed(), trimmed, workingDirectory);
     sessionPtr->startCommand(setup.isEmpty() ? trimmed : setup + trimmed, workingDirectory);
     return job;

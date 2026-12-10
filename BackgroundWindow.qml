@@ -7,7 +7,10 @@ import QtQuick.Controls.impl
 import QtQuick.Dialogs
 import QtQuick.Layouts
 
-import "controls" as Controls
+import Rask.Controls
+import Rask.Window
+
+import Konsoll.Terminal
 
 // Background Commands: commands running without a tab, the saved commands
 // ready to start, the shell functions Konsoll defines in every shell, and
@@ -339,11 +342,10 @@ Window {
         onTriggered: control.now = new Date()
     }
 
-    WindowTranslucency {
+    NativeWindow {
         window: control
-        color: control.dark ? 0xff1e1e1e : 0xffe8e8e8
+        color: control.dark ? "#1e1e1e" : "#e8e8e8"
         alpha: 0.9
-        blurEnabled: true
     }
 
     // While this window is key, AppKit uses its menu bar, so the key
@@ -402,7 +404,7 @@ Window {
 
             MenuItem {
                 text: qsTr("About Qt")
-                onTriggered: control.windowManager.aboutDialog.openAboutQt()
+                onTriggered: control.windowManager.aboutQtDialog.open()
             }
 
             MenuItem {
@@ -471,7 +473,7 @@ Window {
             Repeater {
                 model: control.sections
 
-                delegate: Controls.SettingsSidebarItem {
+                delegate: SidebarItem {
                     required property int index
                     required property var modelData
 
@@ -534,7 +536,7 @@ Window {
                 ColumnLayout {
                     spacing: 10
 
-                    Controls.FormGroup {
+                    FormGroup {
                         Item {
                             Layout.fillWidth: true
                             implicitHeight: quickRow.implicitHeight + 16
@@ -607,7 +609,7 @@ Window {
                         wrapMode: Text.Wrap
                     }
 
-                    Controls.FormGroup {
+                    FormGroup {
                         visible: BackgroundJobs.jobs.length > 0
 
                         ListView {
@@ -622,7 +624,7 @@ Window {
 
                             ScrollBar.vertical: ScrollBar {}
 
-                            delegate: Controls.FormRow {
+                            delegate: FormRow {
                                 id: jobRow
 
                                 required property BackgroundJob modelData
@@ -688,10 +690,11 @@ Window {
                                 visible: control.selectedJob !== null && control.selectedJob.running
 
                                 text: qsTr("Interrupt")
-                                ToolTip.visible: hovered
-                                ToolTip.delay: 600
-                                ToolTip.text: qsTr("Send Control-C to the program")
                                 onClicked: BackgroundJobs.interrupt(control.selectedJob)
+
+                                HelpTag {
+                                    text: qsTr("Send Control-C to the program")
+                                }
                             }
 
                             Button {
@@ -821,13 +824,13 @@ Window {
                             wrapMode: Text.Wrap
                         }
 
-                        Controls.FormGroup {
+                        FormGroup {
                             visible: BackgroundJobs.savedCommands.length > 0
 
                             Repeater {
                                 model: BackgroundJobs.savedCommands
 
-                                delegate: Controls.FormRow {
+                                delegate: FormRow {
                                     id: savedRow
 
                                     required property var modelData
@@ -874,10 +877,10 @@ Window {
                             font.weight: Font.DemiBold
                         }
 
-                        Controls.FormGroup {
+                        FormGroup {
                             visible: control.editorOpen
 
-                            Controls.FormRow {
+                            FormRow {
                                 label: qsTr("Name")
                                 detail: qsTr("Optional; the command is shown when empty")
                                 showSeparator: false
@@ -901,7 +904,7 @@ Window {
                                 onSubmitted: control.saveEditor()
                             }
 
-                            Controls.FormRow {
+                            FormRow {
                                 label: qsTr("Directory")
                                 detail: qsTr("Where it starts; your home folder when empty")
 
@@ -993,13 +996,13 @@ Window {
                             wrapMode: Text.Wrap
                         }
 
-                        Controls.FormGroup {
+                        FormGroup {
                             visible: ShellFunctions.functions.length > 0
 
                             Repeater {
                                 model: ShellFunctions.functions
 
-                                delegate: Controls.FormRow {
+                                delegate: FormRow {
                                     id: functionRow
 
                                     required property var modelData
@@ -1046,10 +1049,10 @@ Window {
                             font.weight: Font.DemiBold
                         }
 
-                        Controls.FormGroup {
+                        FormGroup {
                             visible: control.functionEditorOpen
 
-                            Controls.FormRow {
+                            FormRow {
                                 label: qsTr("Name")
                                 detail: qsTr("Call it by this name in any tab")
                                 showSeparator: false
@@ -1064,7 +1067,7 @@ Window {
                                 }
                             }
 
-                            Controls.FormRow {
+                            FormRow {
                                 label: qsTr("Description")
                                 detail: qsTr("Optional; shown in this list")
 
@@ -1173,7 +1176,7 @@ Window {
                                     elide: Text.ElideRight
                                 }
 
-                                Controls.FormGroup {
+                                FormGroup {
                                     Repeater {
                                         model: windowGroup.manager.workspaces
 
@@ -1191,7 +1194,7 @@ Window {
                                                 // rootNode makes the list follow splits and closed panes.
                                                 model: workspaceGroup.modelData.rootNode ? windowGroup.manager.workspaceSessions(workspaceGroup.modelData) : []
 
-                                                delegate: Controls.FormRow {
+                                                delegate: FormRow {
                                                     id: sessionRow
 
                                                     required property var modelData
@@ -1262,7 +1265,7 @@ Window {
 
                         spacing: 6
 
-                        Controls.FormGroup {
+                        FormGroup {
                             visible: agentRepeater.count > 0
 
                             Repeater {
@@ -1271,7 +1274,7 @@ Window {
                                 // Re-evaluated as panes, states and windows change.
                                 model: control.agentSessions()
 
-                                delegate: Controls.FormRow {
+                                delegate: FormRow {
                                     id: agentRow
 
                                     required property var modelData
