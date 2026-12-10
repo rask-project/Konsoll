@@ -87,6 +87,23 @@
     return konsoll::DockMenu::menu();
 }
 
+// Everything else is Qt's: applicationDidBecomeActive: / DidResignActive:
+// drive Application.state (the macOS style draws checked switches in the
+// accent color only while it is active), screen and appearance changes…
+// NSApp asks respondsToSelector: when the delegate is set, so both are needed.
+- (BOOL)respondsToSelector:(SEL)selector
+{
+    return [super respondsToSelector:selector] || [self.qtDelegate respondsToSelector:selector];
+}
+
+- (id)forwardingTargetForSelector:(SEL)selector
+{
+    if ([self.qtDelegate respondsToSelector:selector]) {
+        return self.qtDelegate;
+    }
+    return [super forwardingTargetForSelector:selector];
+}
+
 @end
 
 namespace konsoll
