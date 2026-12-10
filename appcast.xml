@@ -6,6 +6,36 @@
     <description>Konsoll releases</description>
     <language>en</language>
     <item>
+      <title>Konsoll 3.8.1-beta.2</title>
+      <link>https://github.com/rask-project/Konsoll/releases/tag/v3.8.1-beta.2</link>
+      <sparkle:version>3.8.1.102</sparkle:version>
+      <sparkle:shortVersionString>3.8.1-beta.2</sparkle:shortVersionString>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <pubDate>Thu, 10 Dec 2026 21:31:17 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[## What's new (beta)
+
+The stable release is still 3.8.0.
+
+### Changed
+
+- **A smaller app**: it no longer carries a library from Rask that it does
+  not use.
+
+### Since 3.8.1-beta.1
+
+- **Switches that are on show the accent color** in Settings and
+  Background Commands — see the 3.8.1-beta.1 notes.
+- **New find bar** (⌘F) with a **Match Case** button, and the Settings,
+  Background Commands and About windows built on Rask, the components
+  Konsoll shares with Kode — see the 3.8.1-beta.1 notes.
+- For developers: Konsoll's terminal is a library other apps can embed
+  (`terminal/README.md`), and `CMakePresets.json` — see the 3.8.1-beta.1
+  notes.
+]]></description>
+      <enclosure url="https://github.com/rask-project/Konsoll/releases/download/v3.8.1-beta.2/Konsoll-3.8.1-beta.2-arm64.zip" length="50845078" type="application/octet-stream" sparkle:edSignature="VSeXAagG+bQyktMOZHOsy98im596hybuy6uTMr7fA6F2nnJL3gXVmbRj/37VDlO3ri2gv45IvPbCbIseNP/bDA=="/>
+    </item>
+    <item>
       <title>Konsoll 3.8.1-beta.1</title>
       <link>https://github.com/rask-project/Konsoll/releases/tag/v3.8.1-beta.1</link>
       <sparkle:version>3.8.1.101</sparkle:version>
